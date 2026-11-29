@@ -1205,6 +1205,23 @@ details.bank[open] > summary { margin-bottom: 4px; }
 /* Game cards: Matchup button, and its pop-up with the two teams compared */
 .matchup-btn { flex: none; align-self: flex-start; padding: 5px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; background: none; border: 1px solid var(--line); color: var(--text); }
 .matchup-btn:hover { border-color: var(--accent); }
+/* Game-day weather in a game card's heading, between the teams and the
+   Matchup button; its own row under the teams on phones. */
+.game-head { flex-wrap: wrap; }
+.game-wx { flex: 0 1 auto; min-width: 0; max-width: 100%; margin-left: auto; align-self: flex-start; }
+.card-wx { display: flex; gap: 2px; font-size: 11px; line-height: 1.2; }
+.cwx-hr { display: flex; flex-direction: column; align-items: center; min-width: 50px; padding: 2px 3px; border: 1px solid transparent; border-radius: 6px; }
+.cwx-hr.wx-kick { border-color: #2fbf71; background: rgba(47, 191, 113, .18); }
+.cwx-main { display: flex; align-items: center; gap: 2px; font-size: 13px; }
+.cwx-sub { font-size: 10px; color: var(--muted); white-space: nowrap; }
+.cwx-sub i { display: inline-block; font-style: normal; }
+.card-wx.wx-dome { align-items: center; gap: 6px; font-size: 12px; }
+.card-wx.wx-dome svg { width: 22px; height: 22px; }
+.card-wx.wx-none { padding-top: 4px; }
+@media (max-width: 600px) {
+  .game-wx { order: 3; flex-basis: 100%; margin-left: 0; }
+  .cwx-hr { flex: 1 1 0; min-width: 0; padding: 2px 0; }
+}
 .modal-back { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, .6); display: flex; align-items: flex-end; justify-content: center; }
 .modal-back[hidden] { display: none; }
 .modal { width: min(760px, 100%); max-height: 88vh; display: flex; flex-direction: column; background: var(--bg); border: 1px solid var(--line); border-radius: 16px 16px 0 0; }

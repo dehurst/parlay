@@ -735,6 +735,52 @@ const isFinal = (g) => g.started && (!!g.result || Date.now() - new Date(g.comme
 
 const rec = (r) => (r ? ` <span class="rec">(${esc(r)})</span>` : '');
 
+// Game-day weather on each game card (NFL, before kickoff): the same box as
+// the heat map's, or "Dome" for indoor stadiums. Fetched once per week and
+// kept for half an hour; the cards redraw when it arrives.
+const wxCache = new Map(); // week key -> { at, data } (data null while loading)
+function gameWx(g) {
+  if (league !== 'nfl' || g.started || isFinal(g)) return '';
+  const key = viewKey ?? 'now';
+  const hit = wxCache.get(key);
+  if (!hit || (hit.data && Date.now() - hit.at > 30 * 60e3)) {
+    wxCache.set(key, { at: Date.now(), data: hit?.data ?? null });
+    api(withWeek('/api/weather'))
+      .then((data) => {
+        wxCache.set(key, { at: Date.now(), data });
+        if (tab === 'picks' && league === 'nfl' && (viewKey ?? 'now') === key) renderGames();
+      })
+      .catch(() => wxCache.delete(key));
+  }
+  const w = wxCache.get(key)?.data?.[g.id];
+  return w ? `<div class="game-wx">${cardWeather(w)}</div>` : '';
+}
+
+// The game card's compact version: 2 hours before kickoff to 3 after, each
+// hour a small column (time, sky + temp, wind · rain), sized to sit in the
+// card's heading. Details and the stadium are in the tooltips.
+function cardWeather(w) {
+  if (w.roof === 'dome') {
+    return `<div class="card-wx wx-dome" title="${esc(w.stadium)} has a roof, so weather doesn't matter">${DOME_ICON}<div><b>Dome</b><div class="small muted">${esc(w.stadium)}</div></div></div>`;
+  }
+  if (!w.hours?.length) return `<div class="card-wx wx-none small muted" title="${esc(w.stadium)}">Forecast not out yet</div>`;
+  const hourOf = (t) => Math.floor(new Date(t).getTime() / 3600e3);
+  const kick = hourOf(w.kickoff);
+  const hours = w.hours.filter((h) => hourOf(h.time) >= kick - 2 && hourOf(h.time) <= kick + 3);
+  const round = (x) => Math.round(x);
+  const cols = hours.map((h) => {
+    const isKick = hourOf(h.time) === kick;
+    const time = new Date(h.time).toLocaleTimeString([], { hour: 'numeric' }).replace(/\s?([AP])M/i, (_, x) => x.toLowerCase());
+    const tip = `${new Date(h.time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}: ${round(h.temp)}°F, wind ${round(h.wind)} mph (gusts ${round(h.gusts)}), ${h.rain ?? 0}% chance of rain · ${w.stadium}${w.roof === 'retractable' ? ' (retractable roof)' : ''}`;
+    return `<div class="cwx-hr${isKick ? ' wx-kick' : ''}" title="${esc(tip)}">
+      <span class="wx-time">${isKick ? 'Kick' : time}</span>
+      <span class="cwx-main">${wxIcon(h.code, h.day)}<b>${round(h.temp)}°</b></span>
+      <span class="cwx-sub"><span class="${wxWind(h.wind)}"><i style="transform:rotate(${h.dir ?? 0}deg)">↓</i>${round(h.wind)}</span> <span class="${h.rain >= 50 ? 'wx-wet' : ''}">${h.rain ?? 0}%</span></span>
+    </div>`;
+  }).join('');
+  return `<div class="card-wx">${cols}</div>`;
+}
+
 function renderGames() {
   renderWho();
   $('#picks-mode').hidden = isPast();
@@ -869,6 +915,7 @@ function renderGames() {
           <span class="team-line">${teamLogo(g.away)}${esc(g.away)}${rec(g.awayRecord)} @</span>
           <span class="team-line">${teamLogo(g.home)}${esc(g.home)}${rec(g.homeRecord)}</span>
         </h3>
+        ${gameWx(g)}
         <button type="button" class="matchup-btn" data-matchup-away="${esc(g.away)}" data-matchup-home="${esc(g.home)}">Matchup</button>
       </div>
       <div class="score small" data-score="${esc(g.id)}"${g.started || liveNow[g.id] ? '' : ' hidden'}>${scoreHtml(g)}</div>

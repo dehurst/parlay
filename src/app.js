@@ -1862,6 +1862,24 @@ function savedLine(game) {
   return { homeLine: lines.spread?.home?.point ?? null, total: lines.total?.over?.point ?? null };
 }
 
+// Game-day weather for every game this week that hasn't kicked off, for the
+// game cards: { [gameId]: weather }. NFL only (we only know NFL stadiums).
+// A game whose forecast fails is just left out.
+app.get('/api/weather', async (req, res, next) => {
+  try {
+    if (sport().id !== 'nfl') return res.json({});
+    const { games } = await loadWeek({ key: requestedWeek(req) });
+    const out = {};
+    await Promise.all(games.filter((g) => !hasStarted(g)).map(async (g) => {
+      const w = await gameWeather(g).catch((err) => (console.error(`Weather failed: ${err.message}`), null));
+      if (w) out[g.id] = w;
+    }));
+    res.json(out);
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Heat map (beta): both teams' offense and defense for one game, from ESPN's
 // current depth charts. NFL only for now.
 app.get('/api/heatmap', async (req, res, next) => {
