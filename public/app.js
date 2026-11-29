@@ -836,7 +836,7 @@ function renderGames() {
       }
     }
     // One bet button. `label` is the top line.
-    const pickButton = (key, label) => {
+    const pickButton = (key, label, moved = '') => {
       const line = savedLine.get(key) ?? bookLine(key);
       const result = outcome.get(key);
       // While editing, picks on games that have started can't change: show a lock.
@@ -859,6 +859,7 @@ function renderGames() {
         ${result ? `title="${titles[result]}"` : lockedPick ? 'title="Game started, so this pick is locked"' : line ? '' : 'title="No line yet"'}>
         <span class="line">${esc(label)}</span>
         <span class="price">${line ? fmtOdds(line.price) : 'N/A'}</span>
+        ${moved ? `<span class="moved">${esc(moved)}</span>` : ''}
         ${mark ? `<span class="mark-badge">${mark}</span>` : ''}
         ${lockHtml}
       </button>`;
@@ -869,7 +870,14 @@ function renderGames() {
       let label = market === 'ml' ? 'ML' : '–';
       if (line && market === 'spread') label = fmtPoint(line.point);
       if (line && market === 'total') label = `${side === 'over' ? 'O' : 'U'} ${line.point}`;
-      return pickButton(key, label);
+      // Your submitted pick keeps its line; if the book's has moved since,
+      // a small note shows where it is now (until kickoff).
+      const saved = savedLine.get(key);
+      const now = saved && !g.started && !calc ? bookLine(key) : null;
+      let moved = '';
+      if (now && market !== 'ml' && now.point !== saved.point) moved = `now ${market === 'spread' ? fmtPoint(now.point) : now.point}`;
+      else if (now && now.price !== saved.price) moved = `now ${fmtOdds(now.price)}`;
+      return pickButton(key, label, moved);
     };
     // Player props, tucked under the game: passing TDs (over/under) for each
     // QB, then anytime TD scorers, likeliest first. Shown while the game is
