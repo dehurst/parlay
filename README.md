@@ -263,8 +263,10 @@ A balance is worked out, never typed in: Venmos to the banker, minus Venmos
 back, minus their stake on each bet placed since the start, plus their share
 of what each of those bets paid (wins and pushes). Money on bets not placed
 yet is "on hold": it comes off what's available, not the balance. Both
-leagues share one balance. Only the banker records Venmos (and can remove a
-mistaken one); everyone can see every balance and its history.
+leagues share one balance. Balances show in **My account** (tap your name
+up top) and at the top of the Bet Slip. `BANK_ADMINS` (default `Daniel,Asher`,
+the banker always) see every balance and record Venmos (and can remove a
+mistaken one); everyone else sees only their own balance and history.
 
 Lines (in `src/bank.js`), to keep everyone near **$100**:
 - At **$0** available or less, the person is told to top up back to $100

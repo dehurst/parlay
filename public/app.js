@@ -431,7 +431,7 @@ function renderWho() {
   // Who you are, as a small chip; tap it to switch.
   // With logins it's a log out button; without, tap to switch player.
   $('#who').innerHTML = week.auth
-    ? `${week.viewer ? '<span class="chip tag">View only</span>' : ''}${bellHtml()}<span class="me-chip static">${esc(me)}</span><button class="link small" id="logout" type="button">Log out</button>`
+    ? `${week.viewer ? '<span class="chip tag">View only</span>' : ''}${bellHtml()}<button type="button" class="me-chip" id="account-open" title="My account">${esc(me)}</button><button class="link small" id="logout" type="button">Log out</button>`
     : `<button class="me-chip" id="switch" type="button" title="Switch player">${esc(me)} <span class="muted">⇄</span></button>`;
 }
 
@@ -3263,7 +3263,7 @@ async function renderSlip(quiet = false) {
                ${p.placed.payout ? `<br>${esc(data.book ?? 'Sportsbook')} pays <b>${money(p.placed.payout)}</b>${Math.abs(p.placed.payout - p.estimate) >= 0.01 ? ` (site estimated ${money(p.estimate)})` : ''}.` : ''}</span>
              <button type="button" class="link" data-edit-payout="${esc(p.id)}">${p.placed.payout ? 'Edit payout' : 'Add payout'}</button>
              <button type="button" class="link" data-place="${esc(p.id)}" data-val="0">Undo</button>`
-          : `${bookSlipLink(p.legs) ? `<a class="button fd-open" href="${esc(bookSlipLink(p.legs))}" target="_blank" rel="noopener">Open in ${esc(data.book ?? 'FanDuel')}</a>` : ''}
+          : `${bookSlipLink(p.legs) ? fdButton(p, data.book ?? 'FanDuel') : ''}
              <button type="button" class="primary" data-edit-payout="${esc(p.id)}">Mark placed</button>
              <span class="small muted">Tap after you've placed it at ${esc(data.book ?? 'the sportsbook')}.</span>
              ${week.canEditStakes ? `<button type="button" class="link small" data-edit-stakes="${esc(p.id)}">Edit stakes</button>` : ''}
@@ -3355,6 +3355,20 @@ function bookSlipLink(legs) {
   }
 }
 
+// The book's link adds its main line, so a spread or total that moved since
+// the bet was built comes in at the new number. Say so on the button, and
+// list those legs before opening.
+function fdButton(p, book) {
+  const mkt = (l) => l.key.split('|')[1];
+  const moved = p.legs.filter((l) => l.current && ['spread', 'total'].includes(mkt(l)) && l.current.point !== l.point);
+  const note = moved.map((l) => `${l.label} is ${mkt(l) === 'spread' ? fmtPoint(l.current.point) : `${l.label.split(' ')[0]} ${l.current.point}`} at ${book} now`).join('\n');
+  return `<a class="button fd-open" href="${esc(bookSlipLink(p.legs))}" target="_blank" rel="noopener"${moved.length ? ` data-fd-moved="${esc(note)}"` : ''}>Open in ${esc(book)}${moved.length ? ` <span class="fd-moved">${moved.length} line${moved.length === 1 ? '' : 's'} moved</span>` : ''}</a>`;
+}
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('[data-fd-moved]');
+  if (a && !confirm(`${a.dataset.fdMoved}\n\nFanDuel will add the new line${a.dataset.fdMoved.includes('\n') ? 's' : ''}. To keep the line you built it with, switch to it under Alternate Spreads/Totals in FanDuel (the odds will differ), then use "edit line" here.`)) e.preventDefault();
+});
+
 // ---- Balances ----------------------------------------------------------------
 // Asher and Matt keep money with the banker instead of a Venmo per bet. The
 // server works the balances out; the banker records Venmos in and out here.
@@ -3365,9 +3379,30 @@ let bankOpen = new URLSearchParams(location.search).get('bank') === '1'; // clos
 const signedMoney = (n) => `${n < 0 ? '−' : ''}$${Math.abs(n).toFixed(2)}`;
 const venmoLink = (handle, txn, amount, note) => `https://venmo.com/${encodeURIComponent(handle)}?${new URLSearchParams({ txn, amount: amount.toFixed(2), note })}`;
 
-function bankHtml(b) {
+// Redraw the balances wherever they're showing (My account, the Bet Slip).
+async function refreshBank() {
+  const jobs = [];
+  if (!$('#account-panel').hidden) jobs.push(renderAccount());
+  if (tab === 'slip') jobs.push(renderSlip(true));
+  await Promise.all(jobs);
+}
+
+// My account (tap your name up top): your balance, or everyone's for the admins.
+async function renderAccount() {
+  const panel = $('#account-panel');
+  panel.hidden = false;
+  if (!panel.innerHTML) panel.innerHTML = '<p class="muted small">Loading…</p>';
+  const b = await api(`/api/bank?me=${encodeURIComponent(me ?? '')}`).catch((err) => (notice(err.message), null));
+  if (!b) return (panel.hidden = true);
+  bankInfo = b;
+  const body = b.on || b.canEdit ? bankHtml(b, true)
+    : `<p class="small muted">${week?.viewer ? 'View-only account: no balance.' : 'Balances haven’t started yet.'}</p>`;
+  panel.innerHTML = `<div class="push-head"><b>My account · ${esc(me ?? '')}</b><button type="button" class="link small" id="account-close">Close</button></div>${body}`;
+}
+
+function bankHtml(b, open = false) {
   if (!b.on) {
-    return b.canEdit ? `<details class="card bank"${bankOpen ? ' open' : ''}><summary class="bank-head"><b>Running balances</b><span class="small muted">Not started</span></summary>
+    return b.canEdit ? `<details class="card bank"${open || bankOpen ? ' open' : ''}><summary class="bank-head"><b>Running balances</b><span class="small muted">Not started</span></summary>
       <p class="small muted">Instead of a Venmo for every bet, ${esc(b.members.length ? 'everyone' : 'each person')} Venmos you $${b.lines.backTo} up front. Placed bets come out of their balance and winnings go back in. You’ll get a heads-up to pay someone back at $${b.lines.high}, and they’ll get one to top up under $${b.lines.low}. Bets placed before you start are settled the old way.</p>
       <button type="button" class="primary" id="bank-start">Start balances now</button></details>` : '';
   }
@@ -3424,19 +3459,20 @@ function bankHtml(b) {
   const attention = b.members.filter((m) => m.status === 'low' || b.requests?.[m.name]).length;
   const peek = mine ? `You: <b class="${mine.status === 'low' ? 'neg' : ''}">${signedMoney(mine.available)}</b> available${mine.status === 'high' && !b.requests?.[mine.name] ? ' · <span class="pos">cash-out ready</span>' : ''}`
     : b.canEdit ? `Holding <b>${money(b.holding)}</b>${attention ? ` · <span class="warn-text">${attention} need${attention === 1 ? 's' : ''} attention</span>` : ''}` : '';
-  return `<details class="card bank"${bankOpen ? ' open' : ''}><summary class="bank-head"><b>Balances</b><span class="small muted">${peek}</span></summary>
+  return `<details class="card bank"${open || bankOpen ? ' open' : ''}><summary class="bank-head"><b>Balances</b><span class="small muted">${peek}</span></summary>
     ${b.members.map(row).join('')}
-    ${b.canEdit ? `<p class="small muted bank-foot">You’re holding <b>${money(b.holding)}</b> for them${b.inPlay > 0 ? `, plus ${money(b.inPlay)} of theirs in bets in play` : ''}.</p>
+    ${b.canEdit ? `<p class="small muted bank-foot">${b.me === b.banker ? 'You’re' : `${esc(b.banker)}’s`} holding <b>${money(b.holding)}</b> for ${b.me === b.banker ? 'them' : 'you two'}${b.inPlay > 0 ? `, plus ${money(b.inPlay)} of theirs in bets in play` : ''}.</p>
       <details class="bank-venmo"><summary class="small">Venmo usernames (for the Request / Pay buttons)</summary>
         ${b.members.map((m) => `<form class="bank-venmo-form" data-who="${esc(m.name)}"><label>${esc(m.name)} @<input name="handle" value="${esc(b.venmo?.[m.name] ?? '')}" placeholder="username" autocapitalize="off" autocorrect="off"></label><button type="submit" class="link small">Save</button></form>`).join('')}
       </details>` : ''}
   </details>`;
 }
 
-$('#slip').addEventListener('toggle', (e) => {
+document.addEventListener('toggle', (e) => {
   if (e.target.matches?.('details.bank')) bankOpen = e.target.open;
 }, true);
-$('#slip').addEventListener('click', async (e) => {
+document.addEventListener('click', async (e) => {
+  if (!e.target.closest('.bank')) return;
   if (e.target.closest('#bank-start')) {
     if (!confirm('Start running balances now? Bets placed from now on come out of balances.')) return;
     try {
@@ -3444,18 +3480,18 @@ $('#slip').addEventListener('click', async (e) => {
     } catch (err) {
       return notice(err.message);
     }
-    return renderSlip(true);
+    return refreshBank();
   }
   const open = e.target.closest('[data-bank-form]');
   if (open) {
     bankForm = { who: open.dataset.bankForm, kind: open.dataset.kind };
-    await renderSlip(true);
-    $('#slip .bank-form input[name=amount]')?.focus();
+    await refreshBank();
+    $('.bank-form input[name=amount]')?.focus();
     return;
   }
   if (e.target.closest('[data-bank-cancel]')) {
     bankForm = null;
-    return renderSlip(true);
+    return refreshBank();
   }
   if (e.target.closest('[data-bank-cashout], [data-bank-keep]')) {
     const keep = !!e.target.closest('[data-bank-keep]');
@@ -3465,7 +3501,7 @@ $('#slip').addEventListener('click', async (e) => {
     } catch (err) {
       return notice(err.message);
     }
-    return renderSlip(true);
+    return refreshBank();
   }
   const paidBtn = e.target.closest('[data-bank-paid]');
   if (paidBtn) {
@@ -3476,7 +3512,7 @@ $('#slip').addEventListener('click', async (e) => {
     } catch (err) {
       return notice(err.message);
     }
-    return renderSlip(true);
+    return refreshBank();
   }
   const del = e.target.closest('[data-bank-delete]');
   if (del) {
@@ -3486,10 +3522,10 @@ $('#slip').addEventListener('click', async (e) => {
     } catch (err) {
       return notice(err.message);
     }
-    renderSlip(true);
+    refreshBank();
   }
 });
-$('#slip').addEventListener('submit', async (e) => {
+document.addEventListener('submit', async (e) => {
   const form = e.target.closest('.bank-form, .bank-venmo-form');
   if (!form) return;
   e.preventDefault();
@@ -3504,7 +3540,7 @@ $('#slip').addEventListener('submit', async (e) => {
   } catch (err) {
     return notice(err.message);
   }
-  renderSlip(true);
+  refreshBank();
 });
 
 // ---- Events --------------------------------------------------------------
@@ -4012,8 +4048,18 @@ $('#push-panel').addEventListener('change', async (e) => {
     notice(err.message);
   }
 });
+$('#account-panel').addEventListener('click', (e) => {
+  if (e.target.closest('#account-close')) $('#account-panel').hidden = true;
+});
 $('#who').addEventListener('click', (e) => {
+  if (e.target.closest('#account-open')) {
+    $('#push-panel').hidden = true;
+    if ($('#account-panel').hidden) renderAccount();
+    else $('#account-panel').hidden = true;
+    return;
+  }
   if (e.target.closest('#push-open')) {
+    $('#account-panel').hidden = true;
     if ($('#push-panel').hidden) renderPushPanel();
     else $('#push-panel').hidden = true;
     return;

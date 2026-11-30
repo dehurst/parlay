@@ -1232,3 +1232,7 @@ details.bank[open] > summary { margin-bottom: 4px; }
 body.modal-open { overflow: hidden; }
 /* Your pick's line moved since you submitted it */
 .pick .moved { display: block; font-size: 10px; font-weight: 600; opacity: .8; margin-top: 1px; }
+.fd-moved { margin-left: 8px; padding: 1px 7px; border-radius: 999px; background: rgba(255, 255, 255, .22); font-size: 11px; font-weight: 700; }
+/* My account panel: the balances card sits flat inside it */
+.account-panel .card.bank { border: 0; padding: 0; margin: 0; background: none; }
+#account-open { cursor: pointer; border: 1px solid var(--line); background: none; color: var(--text); }

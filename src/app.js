@@ -47,6 +47,7 @@ const {
   SESSION_SECRET = '',
   STAKE_EDITORS = 'Daniel', // who can set other people's stakes on the Bet Slip (comma-separated)
   REMINDER_PLAYERS = 'Daniel', // who gets "game starts in 30 min" reminders (comma-separated)
+  BANK_ADMINS = 'Daniel,Asher', // who can see and manage everyone's balance (others see only their own)
   CRON_SECRET = '', // the password the reminder check (QStash) sends; set in Vercel
   DATA_FILE = join(root, 'data', 'db.json'),
   CFB_DATA_FILE = join(root, 'data', 'cfb.json'),
@@ -137,6 +138,8 @@ const canEditStakes = (name) => !!name && stakeEditors.includes(name.toLowerCase
 // everyone else keeps a balance with them. Both leagues share one balance.
 const banker = players.find((p) => p.toLowerCase() === stakeEditors[0]) ?? players[0];
 const bankMembers = players.filter((p) => p !== banker);
+const bankAdmins = [banker, ...BANK_ADMINS.split(',').map((p) => p.trim()).filter((p) => players.includes(p))]
+  .filter((p, i, all) => all.indexOf(p) === i);
 let bankStore;
 async function loadBank() {
   bankStore ??= createStore(process.env, BANK_FILE, 'parlay:bank');
@@ -1448,18 +1451,21 @@ function gradedParlays(win, gamesById, optionIds) {
     .filter((p) => p.total > 0);
 }
 
-// Balances: everyone sees all of them (and the history); only the banker
-// starts them and records Venmos.
+// Balances: the admins (BANK_ADMINS, the banker always) see everyone's and
+// record Venmos; everyone else sees only their own.
 app.get('/api/bank', async (req, res, next) => {
   try {
     const me = req.player ?? (players.includes(req.query.me) ? req.query.me : null);
+    const admin = bankAdmins.includes(me);
     const now = await bankNow();
+    const mineOnly = (obj = {}) => (admin ? obj : Object.fromEntries(Object.entries(obj).filter(([who]) => who === me)));
     res.json({
       on: now.on, startAt: now.data.startAt ?? null, banker, lines: BANK_LINES,
-      canEdit: me === banker, me,
-      members: now.members ?? [], holding: now.holding ?? 0, inPlay: now.inPlay ?? 0,
-      venmo: now.data.venmo ?? {},
-      requests: now.data.requests ?? {}, kept: now.data.kept ?? {},
+      canEdit: admin, me,
+      members: (now.members ?? []).filter((m) => admin || m.name === me),
+      holding: admin ? now.holding ?? 0 : 0, inPlay: admin ? now.inPlay ?? 0 : 0,
+      venmo: admin ? now.data.venmo ?? {} : {},
+      requests: mineOnly(now.data.requests), kept: mineOnly(now.data.kept),
     });
   } catch (err) {
     next(err);
@@ -1468,8 +1474,8 @@ app.get('/api/bank', async (req, res, next) => {
 const bankerOnly = (req, res) => {
   const name = checkPlayer(req, res);
   if (!name) return null;
-  if (name !== banker) {
-    res.status(403).json({ error: `Only ${banker} can change balances.` });
+  if (!bankAdmins.includes(name)) {
+    res.status(403).json({ error: `Only ${bankAdmins.join(' and ')} can change balances.` });
     return null;
   }
   return name;
