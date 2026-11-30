@@ -60,6 +60,26 @@ export function parseLines(events, book) {
   return out;
 }
 
+// One game's alternate spreads and/or totals from the book, with its
+// add-to-bet-slip links. 1 credit per market the book has for that game.
+export async function fetchAltLines(apiKey, book, eventId, markets) {
+  const { data, remaining } = await get(`events/${eventId}/odds`, {
+    apiKey, bookmakers: book, markets: markets.join(','), oddsFormat: 'american', includeLinks: 'true', includeSids: 'true',
+  });
+  return { event: data, remaining };
+}
+
+// The link for one alternate line in a fetched game, or null: a spread is
+// { side: 'home' | 'away', point }, a total { side: 'over' | 'under', point }.
+export function findAltLine(event, book, market, side, point) {
+  const bm = event?.bookmakers?.find((b) => b.key === book);
+  const key = market === 'spread' ? 'alternate_spreads' : 'alternate_totals';
+  const outcomes = bm?.markets?.find((m) => m.key === key)?.outcomes ?? [];
+  const name = market === 'spread' ? (side === 'home' ? event.home_team : event.away_team) : side === 'over' ? 'Over' : 'Under';
+  const o = outcomes.find((x) => x.name === name && x.point === point);
+  return o && typeof o.link === 'string' && /^https:\/\//.test(o.link) ? { point, price: o.price, link: o.link } : null;
+}
+
 // The Odds API's own event IDs for this week's games, by matchup (free call).
 export async function fetchEventIds(apiKey, win) {
   const { data } = await get('events', { apiKey, ...timeRange(win) });

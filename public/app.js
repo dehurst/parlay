@@ -3263,7 +3263,7 @@ async function renderSlip(quiet = false) {
                ${p.placed.payout ? `<br>${esc(data.book ?? 'Sportsbook')} pays <b>${money(p.placed.payout)}</b>${Math.abs(p.placed.payout - p.estimate) >= 0.01 ? ` (site estimated ${money(p.estimate)})` : ''}.` : ''}</span>
              <button type="button" class="link" data-edit-payout="${esc(p.id)}">${p.placed.payout ? 'Edit payout' : 'Add payout'}</button>
              <button type="button" class="link" data-place="${esc(p.id)}" data-val="0">Undo</button>`
-          : `${bookSlipLink(p.legs) ? fdButton(p, data.book ?? 'FanDuel') : ''}
+          : `${bookSlipLink(p.legs) || p.legs.some(needsAltLink) ? fdButton(p, data.book ?? 'FanDuel') : ''}
              <button type="button" class="primary" data-edit-payout="${esc(p.id)}">Mark placed</button>
              <span class="small muted">Tap after you've placed it at ${esc(data.book ?? 'the sportsbook')}.</span>
              ${week.canEditStakes ? `<button type="button" class="link small" data-edit-stakes="${esc(p.id)}">Edit stakes</button>` : ''}
@@ -3331,7 +3331,7 @@ async function renderSlip(quiet = false) {
 // a parlay, the legs' links are merged into one (FanDuel numbers each leg's
 // marketId[n] / selectionId[n]). Null if any leg has no link.
 function bookSlipLink(legs) {
-  const links = legs.map((l) => (l.alt ? null : l.current?.link ?? l.link));
+  const links = legs.map(legSlipLink);
   if (!links.length || links.some((u) => !u)) return null;
   if (links.length === 1) return links[0];
   try {
@@ -3355,16 +3355,55 @@ function bookSlipLink(legs) {
   }
 }
 
+// A leg's add-to-bet-slip link: its alternate line's, when one was looked up
+// for that number; FanDuel's main line's when that's still the leg's number.
+function legSlipLink(l) {
+  if (l.altLink && l.altLink.point === l.point) return l.altLink.link;
+  const market = l.key.split('|')[1];
+  if ((market === 'spread' || market === 'total') && l.current && l.current.point !== l.point) {
+    // Not the main line any more. FanDuel didn't offer that number: its main
+    // line's link, with a warning on the button. Not looked up yet: none.
+    return l.altChecked === l.point ? l.current.link ?? null : null;
+  }
+  return l.alt && market !== 'ml' ? null : l.current?.link ?? l.link ?? null;
+}
+// Legs whose exact line still needs looking up in FanDuel's alternate lines.
+const needsAltLink = (l) => {
+  const market = l.key.split('|')[1];
+  return (market === 'spread' || market === 'total') && l.current?.link && l.current.point !== l.point
+    && l.altLink?.point !== l.point && l.altChecked !== l.point;
+};
+
 // The book's link adds its main line, so a spread or total that moved since
-// the bet was built comes in at the new number. Say so on the button, and
-// list those legs before opening.
+// the bet was built (or an alternate line) needs FanDuel's alternate-line
+// link: one tap looks it up (about 1 API credit a game), then the button
+// opens with the exact numbers. If FanDuel doesn't offer that number, the
+// button warns before opening at the main line.
 function fdButton(p, book) {
+  const lookup = p.legs.filter(needsAltLink);
+  if (lookup.length) {
+    return `<button type="button" class="button fd-open" data-fd-alt="${esc(p.id)}">Find ${esc(lookup.map((l) => l.label).join(', '))} in ${esc(book)}</button>`;
+  }
   const mkt = (l) => l.key.split('|')[1];
-  const moved = p.legs.filter((l) => l.current && ['spread', 'total'].includes(mkt(l)) && l.current.point !== l.point);
+  const moved = p.legs.filter((l) => l.current && ['spread', 'total'].includes(mkt(l)) && l.current.point !== l.point && l.altLink?.point !== l.point);
   const note = moved.map((l) => `${l.label} is ${mkt(l) === 'spread' ? fmtPoint(l.current.point) : `${l.label.split(' ')[0]} ${l.current.point}`} at ${book} now`).join('\n');
   return `<a class="button fd-open" href="${esc(bookSlipLink(p.legs))}" target="_blank" rel="noopener"${moved.length ? ` data-fd-moved="${esc(note)}"` : ''}>Open in ${esc(book)}${moved.length ? ` <span class="fd-moved">${moved.length} line${moved.length === 1 ? '' : 's'} moved</span>` : ''}</a>`;
 }
-document.addEventListener('click', (e) => {
+document.addEventListener('click', async (e) => {
+  const find = e.target.closest('[data-fd-alt]');
+  if (find) {
+    find.disabled = true;
+    find.textContent = 'Looking it up…';
+    try {
+      const r = await api('/api/alt-links', { method: 'POST', body: { name: me, id: find.dataset.fdAlt } });
+      notice(r.missing.length
+        ? `FanDuel doesn’t offer ${r.missing.join(', ')} right now, so the button opens its current line for ${r.missing.length === 1 ? 'that leg' : 'those'}.`
+        : 'Found it. Tap Open in FanDuel.');
+    } catch (err) {
+      notice(err.message);
+    }
+    return renderSlip(true);
+  }
   const a = e.target.closest('[data-fd-moved]');
   if (a && !confirm(`${a.dataset.fdMoved}\n\nFanDuel will add the new line${a.dataset.fdMoved.includes('\n') ? 's' : ''}. To keep the line you built it with, switch to it under Alternate Spreads/Totals in FanDuel (the odds will differ), then use "edit line" here.`)) e.preventDefault();
 });

@@ -5,7 +5,7 @@ import { loadEnvFile } from './env.js';
 import { createStore, LEAGUE_PARTS } from './store.js';
 import { weekWindow, weekLabel, lastSlot, nextSlot } from './week.js';
 import { fetchEspnSchedule, fetchEspnRecords, demoSchedule, hasStarted, matchKey, teamKey } from './schedule.js';
-import { fetchOddsApiSchedule, fetchBookLines, fetchEventIds, fetchEventProps } from './oddsapi.js';
+import { fetchOddsApiSchedule, fetchBookLines, fetchEventIds, fetchEventProps, fetchAltLines, findAltLine } from './oddsapi.js';
 import { isProp, validProp, propLine, parseProps, parseBoxScore, PROP_MARKETS, normName } from './props.js';
 import { tally, buildParlays, priceParlay, selectionLabel, MARKETS, sameGameProblem, isSameGame } from './parlay.js';
 import { gradeLeg, gradeParlay, actualDecimal } from './grading.js';
@@ -1261,6 +1261,69 @@ app.post('/api/stakes-all', async (req, res, next) => {
 // Change one leg's line on a bet not placed yet: an alternate spread or
 // total from the sportsbook (say Bengals -2.5 instead of -6.5) and its odds.
 // It's graded at the new line; the parlay is re-priced.
+// Open in FanDuel for a leg whose line isn't FanDuel's main line any more
+// (it moved after the bet was built, or it's an alternate line from "edit
+// line"): look up FanDuel's alternate spreads/totals for that game and keep
+// the link for that exact number on the leg. 1 credit per game and market,
+// once; later taps reuse it.
+app.post('/api/alt-links', async (req, res, next) => {
+  try {
+    const name = checkPlayer(req, res);
+    if (!name) return;
+    if (!canEditStakes(name)) return res.status(403).json({ error: 'Only the person who places the bets can look these up.' });
+    if (!ODDS_API_KEY) return res.status(503).json({ error: 'No odds API key set.' });
+    const { win, gamesById } = await loadWeek();
+    const saved = store.data.stakes[win.key]?.[String(req.body.id ?? '')];
+    if (!saved) return res.status(404).json({ error: 'That bet isn’t on the slip anymore. Refresh and try again.' });
+    const wants = saved.legs.filter((l) => {
+      const [gameId, market, side] = l.key.split('|');
+      if (market !== 'spread' && market !== 'total') return false;
+      const now = lineFor(gamesById.get(gameId), market, side);
+      return now && now.point !== l.point && l.altLink?.point !== l.point && l.altChecked !== l.point;
+    });
+    if (!wants.length) return res.json({ found: [], missing: [] });
+    // One call per game, asking for just the markets its legs need.
+    const byGame = new Map();
+    for (const l of wants) {
+      const [gameId, market] = l.key.split('|');
+      const set = byGame.get(gameId) ?? new Set();
+      set.add(market === 'spread' ? 'alternate_spreads' : 'alternate_totals');
+      byGame.set(gameId, set);
+    }
+    const cost = [...byGame.values()].reduce((n, s) => n + s.size, 0);
+    if (!canSpend(store.data, cost, creditLimit())) return res.status(429).json({ error: 'Today’s API credit limit is used up. Try again tomorrow.' });
+    const ids = await fetchEventIds(ODDS_API_KEY, win); // free
+    const found = [];
+    const missing = [];
+    for (const [gameId, markets] of byGame) {
+      const game = gamesById.get(gameId);
+      const eventId = game && ids[matchKey(game.away, game.home)];
+      let event = null;
+      if (eventId) {
+        const got = await fetchAltLines(ODDS_API_KEY, BOOKMAKER, eventId, [...markets]);
+        spend(store.data, markets.size);
+        noteRemaining(got.remaining);
+        event = got.event;
+      }
+      for (const l of wants.filter((x) => x.gameId === gameId || x.key.startsWith(`${gameId}|`))) {
+        const [, market, side] = l.key.split('|');
+        const alt = event && findAltLine(event, BOOKMAKER, market, side, l.point);
+        if (alt) {
+          l.altLink = alt;
+          found.push(l.label);
+        } else {
+          l.altChecked = l.point; // FanDuel doesn't have that number: don't pay to ask again
+          missing.push(l.label);
+        }
+      }
+    }
+    await save();
+    res.json({ found, missing });
+  } catch (err) {
+    next(err);
+  }
+});
+
 app.post('/api/edit-leg', async (req, res, next) => {
   try {
     const name = checkPlayer(req, res);
