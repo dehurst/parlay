@@ -51,10 +51,10 @@ export function propLine(props, market, side) {
   const { type, player } = propParts(market);
   if (type === 'td') {
     const p = props.td?.find((x) => x.player === player);
-    return p && side === 'yes' ? { point: null, price: p.price } : null;
+    return p && side === 'yes' ? { point: null, price: p.price, ...(p.link ? { link: p.link } : {}) } : null;
   }
   const p = props.ptd?.find((x) => x.player === player);
-  return p?.[side] != null ? { point: p.point, price: p[side] } : null;
+  return p?.[side] != null ? { point: p.point, price: p[side], ...(p[`${side}Link`] ? { link: p[`${side}Link`] } : {}) } : null;
 }
 
 export function validProp(market, side) {
@@ -73,9 +73,11 @@ export function parseProps(event, book) {
   // The player is in `description` ("Yes"/"Over" in `name`); older responses
   // put the player in `name`.
   const who = (o) => (o.description || o.name || '').trim();
+  // The book's add-to-bet-slip link, when it sent one.
+  const link = (o) => (typeof o.link === 'string' && /^https:\/\//.test(o.link) ? o.link : undefined);
   for (const o of market(PROP_MARKETS.td)) {
     if (o.name === 'No') continue;
-    out.td.push({ player: who(o), price: o.price });
+    out.td.push({ player: who(o), price: o.price, ...(link(o) ? { link: link(o) } : {}) });
   }
   const qbs = new Map();
   for (const o of market(PROP_MARKETS.ptd)) {
@@ -84,6 +86,7 @@ export function parseProps(event, book) {
     if (!['over', 'under'].includes(side)) continue;
     const row = qbs.get(player) ?? { player, point: o.point, over: null, under: null };
     row[side] = o.price;
+    if (link(o)) row[`${side}Link`] = link(o);
     qbs.set(player, row);
   }
   out.ptd = [...qbs.values()];

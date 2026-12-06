@@ -516,10 +516,10 @@ function propLine(props, market, side) {
   const { type, player } = propParts(market);
   if (type === 'td') {
     const p = props.td?.find((x) => x.player === player);
-    return p && side === 'yes' ? { point: null, price: p.price } : null;
+    return p && side === 'yes' ? { point: null, price: p.price, ...(p.link ? { link: p.link } : {}) } : null;
   }
   const p = props.ptd?.find((x) => x.player === player);
-  return p?.[side] != null ? { point: p.point, price: p[side] } : null;
+  return p?.[side] != null ? { point: p.point, price: p[side], ...(p[`${side}Link`] ? { link: p[`${side}Link`] } : {}) } : null;
 }
 // Grade a prop from the game's player stats (null until they're in).
 function gradeProp(market, side, point, players) {
@@ -3370,6 +3370,8 @@ function legSlipLink(l) {
 // Legs whose exact line still needs looking up in FanDuel's alternate lines.
 const needsAltLink = (l) => {
   const market = l.key.split('|')[1];
+  // A player prop whose saved line came without a link: fetch it.
+  if (isPropMarket(market)) return !!l.current && !l.current.link && l.altChecked !== 'prop';
   return (market === 'spread' || market === 'total') && l.current?.link && l.current.point !== l.point
     && l.altLink?.point !== l.point && l.altChecked !== l.point;
 };
@@ -3382,7 +3384,7 @@ const needsAltLink = (l) => {
 function fdButton(p, book) {
   const lookup = p.legs.filter(needsAltLink);
   if (lookup.length) {
-    return `<button type="button" class="button fd-open" data-fd-alt="${esc(p.id)}">Find ${esc(lookup.map((l) => l.label).join(', '))} in ${esc(book)}</button>`;
+    return `<button type="button" class="button fd-open" data-fd-alt="${esc(p.id)}">Find ${esc(lookup.length === 1 ? lookup[0].label : `${lookup.length} legs`)} in ${esc(book)}</button>`;
   }
   const mkt = (l) => l.key.split('|')[1];
   const moved = p.legs.filter((l) => l.current && ['spread', 'total'].includes(mkt(l)) && l.current.point !== l.point && l.altLink?.point !== l.point);

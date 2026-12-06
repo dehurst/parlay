@@ -96,3 +96,16 @@ test('lines refresh twice on game days, once on other days', () => {
   // Thursday 2 PM (game day): 6 PM tonight.
   assert.equal(nextSlot(new Date('2026-11-12T19:00:00Z'), hours).toISOString(), '2026-11-12T23:00:00.000Z');
 });
+
+test('props keep the book\'s add-to-bet-slip links', () => {
+  const fd = (s) => `https://sportsbook.fanduel.com/addToBetslip?marketId=91.1&selectionId=${s}`;
+  const p = parseProps({ bookmakers: [{ key: 'fanduel', markets: [
+    { key: 'player_anytime_td', outcomes: [{ name: 'Yes', description: 'Jahmyr Gibbs', price: -475, link: fd(1) }, { name: 'No', description: 'Jahmyr Gibbs', price: 300 }] },
+    { key: 'player_pass_tds', outcomes: [
+      { name: 'Over', description: 'Jared Goff', point: 1.5, price: -150, link: fd(2) },
+      { name: 'Under', description: 'Jared Goff', point: 1.5, price: 120, link: fd(3) },
+    ] },
+  ] }] }, 'fanduel');
+  assert.deepEqual(propLine(p, 'td:Jahmyr Gibbs', 'yes'), { point: null, price: -475, link: fd(1) });
+  assert.deepEqual(propLine(p, 'ptd:Jared Goff', 'under'), { point: 1.5, price: 120, link: fd(3) });
+});

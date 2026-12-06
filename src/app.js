@@ -1277,8 +1277,10 @@ app.post('/api/alt-links', async (req, res, next) => {
     if (!saved) return res.status(404).json({ error: 'That bet isn’t on the slip anymore. Refresh and try again.' });
     const wants = saved.legs.filter((l) => {
       const [gameId, market, side] = l.key.split('|');
-      if (market !== 'spread' && market !== 'total') return false;
       const now = lineFor(gamesById.get(gameId), market, side);
+      // Player props saved before links were fetched: get that game's props again.
+      if (isProp(market)) return now && !now.link && l.altChecked !== 'prop';
+      if (market !== 'spread' && market !== 'total') return false;
       return now && now.point !== l.point && l.altLink?.point !== l.point && l.altChecked !== l.point;
     });
     if (!wants.length) return res.json({ found: [], missing: [] });
@@ -1287,7 +1289,8 @@ app.post('/api/alt-links', async (req, res, next) => {
     for (const l of wants) {
       const [gameId, market] = l.key.split('|');
       const set = byGame.get(gameId) ?? new Set();
-      set.add(market === 'spread' ? 'alternate_spreads' : 'alternate_totals');
+      if (isProp(market)) Object.values(PROP_MARKETS).forEach((m) => set.add(m));
+      else set.add(market === 'spread' ? 'alternate_spreads' : 'alternate_totals');
       byGame.set(gameId, set);
     }
     const cost = [...byGame.values()].reduce((n, s) => n + s.size, 0);
@@ -1298,15 +1301,38 @@ app.post('/api/alt-links', async (req, res, next) => {
     for (const [gameId, markets] of byGame) {
       const game = gamesById.get(gameId);
       const eventId = game && ids[matchKey(game.away, game.home)];
+      const propMarkets = Object.values(PROP_MARKETS).filter((m) => markets.has(m));
+      const altMarkets = [...markets].filter((m) => !propMarkets.includes(m));
       let event = null;
-      if (eventId) {
-        const got = await fetchAltLines(ODDS_API_KEY, BOOKMAKER, eventId, [...markets]);
-        spend(store.data, markets.size);
+      let props = null;
+      if (eventId && altMarkets.length) {
+        const got = await fetchAltLines(ODDS_API_KEY, BOOKMAKER, eventId, altMarkets);
+        spend(store.data, altMarkets.length);
         noteRemaining(got.remaining);
         event = got.event;
       }
+      if (eventId && propMarkets.length) {
+        // The game's props again, now with links (everyone's view gets them too).
+        const got = await fetchEventProps(ODDS_API_KEY, BOOKMAKER, eventId, propMarkets);
+        spend(store.data, propMarkets.length);
+        noteRemaining(got.remaining);
+        props = parseProps(got.event, BOOKMAKER);
+        if (props.td.length || props.ptd.length) {
+          const week = (store.data.props[win.key] ??= { byGame: {} });
+          (week.byGame ??= {})[gameId] = props;
+        }
+      }
       for (const l of wants.filter((x) => x.gameId === gameId || x.key.startsWith(`${gameId}|`))) {
         const [, market, side] = l.key.split('|');
+        if (isProp(market)) {
+          const now = props && propLine(props, market, side);
+          if (now?.link) found.push(l.label);
+          else {
+            l.altChecked = 'prop'; // no link for it: don't pay to ask again
+            missing.push(l.label);
+          }
+          continue;
+        }
         const alt = event && findAltLine(event, BOOKMAKER, market, side, l.point);
         if (alt) {
           l.altLink = alt;

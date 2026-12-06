@@ -89,11 +89,14 @@ export async function fetchEventIds(apiKey, win) {
 // One game's player props from the book. Costs 1 credit per market the book
 // has for that game (so up to 2: anytime TD and passing TDs).
 export async function fetchEventProps(apiKey, book, eventId, markets) {
-  const { data, remaining } = await get(`events/${eventId}/odds`, {
-    apiKey,
-    bookmakers: book,
-    markets: markets.join(','),
-    oddsFormat: 'american',
-  });
-  return { event: data, remaining };
+  const params = { apiKey, bookmakers: book, markets: markets.join(','), oddsFormat: 'american' };
+  let got;
+  try {
+    // With the book's add-to-bet-slip links, for Open in FanDuel.
+    got = await get(`events/${eventId}/odds`, { ...params, includeLinks: 'true', includeSids: 'true' });
+  } catch (err) {
+    if (!/returned 4(00|22)/.test(err.message)) throw err;
+    got = await get(`events/${eventId}/odds`, params);
+  }
+  return { event: got.data, remaining: got.remaining };
 }
