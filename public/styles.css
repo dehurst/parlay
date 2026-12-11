@@ -1236,3 +1236,11 @@ body.modal-open { overflow: hidden; }
 /* My account panel: the balances card sits flat inside it */
 .account-panel .card.bank { border: 0; padding: 0; margin: 0; background: none; }
 #account-open { cursor: pointer; border: 1px solid var(--line); background: none; color: var(--text); }
+
+/* Build a parlay: the parlay lives in the bottom bar (the game list never
+   moves when you tap a bet); its legs open above the summary row. */
+.submit-bar.calc-mode { flex-direction: column; align-items: stretch; gap: 0; }
+.submit-bar.calc-mode .calc-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.calc-sheet { max-height: 55vh; overflow-y: auto; margin: -4px -4px 10px; padding: 0 4px 10px; border-bottom: 1px solid var(--bar-line); -webkit-overflow-scrolling: touch; }
+.calc-sheet .card.builder { border: 0; padding: 0; margin: 0; background: none; box-shadow: none; }
+.calc-tools { display: inline-flex; gap: 14px; margin-top: 2px; }

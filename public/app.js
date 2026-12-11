@@ -942,7 +942,7 @@ function renderGames() {
   const current = week.games.filter((g) => !isFinal(g))
     .sort((a, b) => (league === 'cfb' ? Number(!!b.mac) - Number(!!a.mac) : 0));
   const finished = week.games.filter(isFinal).sort((a, b) => b.commence.localeCompare(a.commence));
-  $('#games').innerHTML = (calc ? builderHtml() : '') + current.map(gameCard).join('')
+  $('#games').innerHTML = current.map(gameCard).join('')
     + (current.length ? '' : '<div class="card muted">Every game this week is over.</div>')
     + (finished.length ? `<h3 class="section">Completed games</h3>${finished.map(gameCard).join('')}` : '');
   justLocked = null; // the snap plays once
@@ -952,6 +952,7 @@ function renderGames() {
 function renderSubmitBar() {
   const bar = $('#submit-bar');
   bar.hidden = tab !== 'picks' || isPast();
+  bar.classList.toggle('calc-mode', calc && !bar.hidden);
   if (bar.hidden) return;
   if (calc) return renderCalcBar(bar);
   const plural = (n) => `${n} pick${n === 1 ? '' : 's'}`;
@@ -981,6 +982,8 @@ function renderSubmitBar() {
 const toDecimal = (a) => (a > 0 ? 1 + a / 100 : 1 + 100 / Math.abs(a));
 const toAmerican = (d) => (d >= 2 ? Math.round((d - 1) * 100) : Math.round(-100 / (d - 1)));
 
+let calcOpen = false; // the parlay's legs shown above the bottom bar
+
 function renderCalcBar(bar) {
   // Drop bets whose game started or whose line disappeared.
   for (const key of calcKeys) if (!bookLine(key) || gameOf(key)?.started) calcKeys.delete(key);
@@ -998,18 +1001,20 @@ function renderCalcBar(bar) {
   // Same-game: estimate what FanDuel will pay (the multiplied odds are the most).
   const est = sameGame ? sgpDecimal(decimal, [...calcKeys], week.sgpAdjust ?? 1) : decimal;
   const canPost = legs.length >= 1 && !conflict;
-  bar.innerHTML = `<span class="calc-sum">
+  bar.innerHTML = `${calcOpen ? `<div class="calc-sheet">${builderHtml()}</div>` : ''}
+    <div class="calc-row"><span class="calc-sum">
       <b>${legs.length === 1 ? 'Straight bet' : `${legs.length}-leg parlay`} ${sameGame ? '≈' : ''}${fmtOdds(oddsFromMultiplier(est))}</b>
       <span class="small calc-pays">${calcPaysText(calcStake, est, sameGame ? decimal : null)}</span>
       ${conflict ? '<span class="small warn-text">Can’t combine the spread and moneyline from the same game.</span>'
         : sameGame ? '<span class="small warn-text">Same-game estimate: FanDuel pays less than the odds multiplied.</span>' : ''}
-      <button type="button" class="link small" id="calc-clear">Clear</button>
+      <span class="calc-tools"><button type="button" class="link small" id="calc-legs" aria-expanded="${calcOpen}">${calcOpen ? 'Hide legs ▾' : `Legs (${legs.length}) ▴`}</button>
+      <button type="button" class="link small" id="calc-clear">Clear</button></span>
     </span>
     <span class="actions">
       <label class="stake-box">$<input id="calc-stake" type="number" inputmode="decimal" min="1" step="1" value="${esc(calcStake)}"></label>
       <button type="button" class="primary" id="calc-post" ${canPost ? '' : 'disabled'}
         title="${canPost ? 'Post to the Parlays tab so others can join' : 'Can’t combine the spread and moneyline from the same game'}">Post</button>
-    </span>`;
+    </span></div>`;
 }
 
 // Post the calculator's parlay to the Parlays tab with your stake.
@@ -1121,6 +1126,7 @@ function copyAndEdit(p) {
     else skipped++;
   }
   calcFrom = { id: p.id, name: p.name };
+  calcOpen = true; // show the copied legs
   tab = 'picks';
   calc = true;
   render();
@@ -3641,18 +3647,6 @@ $('#games').addEventListener('click', (e) => {
     allScorers.add(all.dataset.allTd);
     return renderGames();
   }
-  const drop = e.target.closest('[data-drop]');
-  if (drop) {
-    calcKeys.delete(drop.dataset.drop);
-    if (!calcKeys.size) calcFrom = null;
-    return renderGames();
-  }
-  const swap = e.target.closest('[data-swap-to]');
-  if (swap) {
-    calcKeys.delete(swap.dataset.swapFrom);
-    calcKeys.add(swap.dataset.swapTo);
-    return renderGames();
-  }
   const lock = e.target.closest('[data-lock]');
   if (lock) return toggleLock(lock.dataset.lock);
   const btn = e.target.closest('.pick');
@@ -3687,7 +3681,24 @@ $('#submit-bar').addEventListener('click', (e) => {
   if (e.target.closest('#calc-clear')) {
     calcKeys.clear();
     calcFrom = null;
+    calcOpen = false;
     renderGames();
+  }
+  if (e.target.closest('#calc-legs')) {
+    calcOpen = !calcOpen;
+    renderSubmitBar();
+  }
+  const drop = e.target.closest('[data-drop]');
+  if (drop) {
+    calcKeys.delete(drop.dataset.drop);
+    if (!calcKeys.size) calcFrom = null;
+    return renderGames();
+  }
+  const swap = e.target.closest('[data-swap-to]');
+  if (swap) {
+    calcKeys.delete(swap.dataset.swapFrom);
+    calcKeys.add(swap.dataset.swapTo);
+    return renderGames();
   }
   if (e.target.closest('#calc-post')) postCustom();
   if (e.target.closest('#cancel-edit')) cancelEditing();
