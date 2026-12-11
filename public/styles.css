@@ -1244,3 +1244,20 @@ body.modal-open { overflow: hidden; }
 .calc-sheet { max-height: 55vh; overflow-y: auto; margin: -4px -4px 10px; padding: 0 4px 10px; border-bottom: 1px solid var(--bar-line); -webkit-overflow-scrolling: touch; }
 .calc-sheet .card.builder { border: 0; padding: 0; margin: 0; background: none; box-shadow: none; }
 .calc-tools { display: inline-flex; gap: 14px; margin-top: 2px; }
+
+/* Bottom bar: roomier, with bigger tap targets (both picks and parlay mode) */
+.submit-bar { padding: 16px 18px calc(24px + env(safe-area-inset-bottom)); gap: 14px; font-size: 16px; }
+.submit-bar .actions { gap: 10px; }
+.submit-bar .actions button, .submit-bar #calc-post { min-height: 46px; padding: 10px 18px; font-size: 16px; border-radius: 12px; }
+.submit-bar .stake-box input { height: 46px; font-size: 17px; }
+.calc-sum { gap: 4px; }
+.calc-sum > b { font-size: 18px; }
+@media (min-width: 700px) {
+  .submit-bar { padding: 14px 16px; }
+  body { padding-bottom: 140px; }
+}
+/* Build a parlay: Show legs / Clear on top, then the legs, then odds and Post */
+.calc-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.legs-btn { padding: 8px 16px; border-radius: 999px; border: 1px solid var(--bar-line); background: rgba(255, 255, 255, .08) !important; color: var(--text); font-size: 15px; font-weight: 600; }
+.calc-top #calc-clear { font-size: 14px; }
+.calc-sheet { margin: 0 -4px 12px; }

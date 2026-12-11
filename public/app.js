@@ -1001,14 +1001,16 @@ function renderCalcBar(bar) {
   // Same-game: estimate what FanDuel will pay (the multiplied odds are the most).
   const est = sameGame ? sgpDecimal(decimal, [...calcKeys], week.sgpAdjust ?? 1) : decimal;
   const canPost = legs.length >= 1 && !conflict;
-  bar.innerHTML = `${calcOpen ? `<div class="calc-sheet">${builderHtml()}</div>` : ''}
+  bar.innerHTML = `<div class="calc-top">
+      <button type="button" class="legs-btn" id="calc-legs" aria-expanded="${calcOpen}">${calcOpen ? '▾ Hide legs' : `▴ Show ${legs.length} leg${legs.length === 1 ? '' : 's'}`}</button>
+      <button type="button" class="link small" id="calc-clear">Clear</button>
+    </div>
+    ${calcOpen ? `<div class="calc-sheet">${builderHtml()}</div>` : ''}
     <div class="calc-row"><span class="calc-sum">
       <b>${legs.length === 1 ? 'Straight bet' : `${legs.length}-leg parlay`} ${sameGame ? '≈' : ''}${fmtOdds(oddsFromMultiplier(est))}</b>
       <span class="small calc-pays">${calcPaysText(calcStake, est, sameGame ? decimal : null)}</span>
       ${conflict ? '<span class="small warn-text">Can’t combine the spread and moneyline from the same game.</span>'
         : sameGame ? '<span class="small warn-text">Same-game estimate: FanDuel pays less than the odds multiplied.</span>' : ''}
-      <span class="calc-tools"><button type="button" class="link small" id="calc-legs" aria-expanded="${calcOpen}">${calcOpen ? 'Hide legs ▾' : `Legs (${legs.length}) ▴`}</button>
-      <button type="button" class="link small" id="calc-clear">Clear</button></span>
     </span>
     <span class="actions">
       <label class="stake-box">$<input id="calc-stake" type="number" inputmode="decimal" min="1" step="1" value="${esc(calcStake)}"></label>
