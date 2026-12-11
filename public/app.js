@@ -1044,7 +1044,7 @@ function toggleCalc(key) {
   renderGames();
 }
 
-// ---- Build a parlay: swap or drop legs -------------------------------------
+// ---- Build a parlay: drop legs ----------------------------------------------
 
 // Chance a bet wins from the book's prices on both sides, with its cut
 // removed (same as the Analysis tab).
@@ -1080,17 +1080,8 @@ function priceKeys(keys) {
   return { chance, payout: calcStake * decimal };
 }
 
-// The other way to back the same team: spread <-> moneyline (totals have none).
-function swapFor(key) {
-  const [gameId, market, side] = key.split('|');
-  if (market !== 'spread' && market !== 'ml') return null; // totals and props have none
-  const alt = `${gameId}|${market === 'ml' ? 'spread' : 'ml'}|${side}`;
-  return !calcKeys.has(alt) && bookLine(alt) ? alt : null;
-}
-
-// The box at the top of Build a parlay: each leg with its win chance, then a
-// swap (same team the other way) and Drop, each showing what the parlay
-// would become.
+// Build a parlay's legs (opened from the bottom bar): each leg with its win
+// chance, and Drop, showing what the parlay would become without it.
 function builderHtml() {
   for (const key of calcKeys) if (!bookLine(key) || gameOf(key)?.started) calcKeys.delete(key);
   if (!calcKeys.size) return '';
@@ -1102,13 +1093,11 @@ function builderHtml() {
   const legs = keys.map((key) => {
     const disliked = reactions.legs[key] ?? [];
     const rest = keys.filter((k) => k !== key);
-    const alt = swapFor(key);
     return `<div class="b-leg ${disliked.length ? 'disliked' : ''}">
       <div class="b-leg-head">
         <span><b>${betLabel(keyLabel(key))}</b> <span class="muted">${fmtOdds(bookLine(key).price)}</span>${disliked.length ? `<span class="small dislike-note">👎${faces(disliked)}</span>` : ''}</span>
         <b>${chanceText(chanceOf(key))}</b>
       </div>
-      ${alt ? `<button type="button" class="b-act" data-swap-from="${esc(key)}" data-swap-to="${esc(alt)}">⇄ ${betLabel(keyLabel(alt))} <span class="muted">${fmtOdds(bookLine(alt).price)}</span> ${result([...rest, alt])}</button>` : ''}
       ${rest.length ? `<button type="button" class="b-act drop" data-drop="${esc(key)}">✕ Drop ${result(rest)}</button>` : ''}
     </div>`;
   }).join('');
@@ -3694,12 +3683,6 @@ $('#submit-bar').addEventListener('click', (e) => {
   if (drop) {
     calcKeys.delete(drop.dataset.drop);
     if (!calcKeys.size) calcFrom = null;
-    return renderGames();
-  }
-  const swap = e.target.closest('[data-swap-to]');
-  if (swap) {
-    calcKeys.delete(swap.dataset.swapFrom);
-    calcKeys.add(swap.dataset.swapTo);
     return renderGames();
   }
   if (e.target.closest('#calc-post')) postCustom();

@@ -1265,7 +1265,7 @@ body.modal-open { overflow: hidden; }
 /* Build a parlay: the open legs sit in their own lighter card, each leg a
    row with rounded swap / drop buttons under it (not the bar's dark bars). */
 .calc-sheet { border-bottom: 0; }
-.calc-sheet .card.builder { background: #222b35; border: 1px solid #34404c; border-radius: 16px; padding: 14px 14px 6px; box-shadow: 0 4px 18px rgba(0, 0, 0, .35); }
+.calc-sheet .card.builder { background: #222b35; border: 1px solid #34404c; border-radius: 16px; padding: 14px 14px 6px; box-shadow: none; }
 .calc-sheet .b-head b { font-size: 17px; }
 .calc-sheet .b-leg { border-top: 1px solid #34404c; margin-top: 12px; padding: 12px 0 8px; }
 .calc-sheet .b-leg-head b { font-size: 16px; }
