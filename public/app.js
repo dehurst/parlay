@@ -1003,7 +1003,7 @@ function renderCalcBar(bar) {
   const canPost = legs.length >= 1 && !conflict;
   bar.innerHTML = `<div class="calc-top">
       <button type="button" class="legs-btn" id="calc-legs" aria-expanded="${calcOpen}">${calcOpen ? '▾ Hide legs' : `▴ Show ${legs.length} leg${legs.length === 1 ? '' : 's'}`}</button>
-      <button type="button" class="link small" id="calc-clear">Clear</button>
+      <button type="button" class="clear-btn" id="calc-clear">✕ Clear all</button>
     </div>
     ${calcOpen ? `<div class="calc-sheet">${builderHtml()}</div>` : ''}
     <div class="calc-row"><span class="calc-sum">
@@ -2387,7 +2387,7 @@ addEventListener('scroll', () => {
 
 // ---- Analysis ----------------------------------------------------------------
 
-const chanceText = (p) => (p == null ? '?' : `${Math.round(p * 100)}%`);
+const chanceText = (p) => (p == null ? '?' : p > 0 && p < 0.005 ? '<1%' : `${Math.round(p * 100)}%`);
 const chanceVerb = (market) => ({ spread: 'to cover', total: 'to hit', ml: 'to win' })[market] ?? 'to hit';
 // 0.5 -> "½ pt", 3.5 -> "3½ pts", 7 -> "7 pts"
 function pointsText(m) {
