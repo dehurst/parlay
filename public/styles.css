@@ -1281,3 +1281,11 @@ body.modal-open { overflow: hidden; }
 .clear-btn, .submit-bar .clear-btn:not(.primary) { padding: 7px 14px; border-radius: 999px; background: none; border: 1px solid rgba(229, 72, 77, .45); color: var(--bad); font-size: 14px; font-weight: 600; }
 .calc-sheet .b-act, .submit-bar .calc-sheet .b-act:not(.primary) { justify-content: flex-start; gap: 6px; }
 .calc-sheet .b-act .b-result { margin-left: auto; }
+/* Build a parlay legs: a soft cream card (dark text) against the green bar */
+.calc-sheet .card.builder { background: #efe6d6; border-color: #d9ccb6; color: #2b241b; }
+.calc-sheet .card.builder .muted { color: #776a58; }
+.calc-sheet .card.builder b { color: #2b241b; }
+.calc-sheet .b-leg { border-top-color: #d9ccb6; }
+.calc-sheet .b-act.drop, .submit-bar .calc-sheet .b-act.drop:not(.primary) { background: #f6ece5; border-color: #dcb3ad; color: #b3302f; }
+.calc-sheet .b-act .b-result { color: #2b241b; }
+.calc-sheet .b-leg.disliked .b-leg-head > span > b { color: #b3302f; }
