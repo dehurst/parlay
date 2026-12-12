@@ -3435,7 +3435,11 @@ async function renderAccount() {
   bankInfo = b;
   const body = b.on || b.canEdit ? bankHtml(b, true)
     : `<p class="small muted">${week?.viewer ? 'View-only account: no balance.' : 'Balances haven’t started yet.'}</p>`;
-  panel.innerHTML = `<div class="push-head"><b>My account · ${esc(me ?? '')}</b><button type="button" class="link small" id="account-close">Close</button></div>${body}`;
+  const light = document.documentElement.dataset.theme === 'light';
+  panel.innerHTML = `<div class="push-head"><b>My account · ${esc(me ?? '')}</b><button type="button" class="link small" id="account-close">Close</button></div>
+    <label class="theme-row"><span><b>Light mode</b><span class="small muted"> · this device</span></span>
+      <span class="switch"><input type="checkbox" id="theme-toggle" ${light ? 'checked' : ''}><span class="slider" aria-hidden="true"></span></span></label>
+    ${body}`;
 }
 
 function bankHtml(b, open = false) {
@@ -4084,6 +4088,16 @@ $('#push-panel').addEventListener('change', async (e) => {
   } catch (err) {
     notice(err.message);
   }
+});
+// Dark (the default) or light, remembered on this device.
+function setTheme(light) {
+  if (light) document.documentElement.dataset.theme = 'light';
+  else delete document.documentElement.dataset.theme;
+  storage.set('parlay.theme', light ? 'light' : 'dark');
+  $('meta[name=theme-color]')?.setAttribute('content', light ? '#f3f5f7' : '#0f1419');
+}
+$('#account-panel').addEventListener('change', (e) => {
+  if (e.target.id === 'theme-toggle') setTheme(e.target.checked);
 });
 $('#account-panel').addEventListener('click', (e) => {
   if (e.target.closest('#account-close')) $('#account-panel').hidden = true;

@@ -18,6 +18,15 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Audiowide&display=block">
   <link rel="stylesheet" href="styles.css">
+  <!-- Light mode (My account): set before the page draws, so it never flashes dark. -->
+  <script>
+    try {
+      if (localStorage.getItem('parlay.theme') === 'light') {
+        document.documentElement.dataset.theme = 'light';
+        document.querySelector('meta[name=theme-color]').content = '#f3f5f7';
+      }
+    } catch {}
+  </script>
 </head>
 <body>
   <!-- Gold for lock icons, with a shine that sweeps across. -->

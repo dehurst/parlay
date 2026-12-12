@@ -1289,3 +1289,61 @@ body.modal-open { overflow: hidden; }
 .calc-sheet .b-act.drop, .submit-bar .calc-sheet .b-act.drop:not(.primary) { background: #f6ece5; border-color: #dcb3ad; color: #b3302f; }
 .calc-sheet .b-act .b-result { color: #2b241b; }
 .calc-sheet .b-leg.disliked .b-leg-head > span > b { color: #b3302f; }
+
+/* ---- Light mode (My account → Light mode) -------------------------------
+   The shared colors flip; the few places with dark colors (or pale text made
+   for a dark background) get light-friendly versions. The heat map's field
+   stays dark green on purpose: it's a football field. */
+:root[data-theme="light"] {
+  --bg: #f3f5f7;
+  --bar: #e5f3eb;
+  --bar-line: rgba(31, 157, 91, .5);
+  --card: #ffffff;
+  --line: #dbe1e7;
+  --text: #17202a;
+  --muted: #5b6774;
+  --accent: #1f9d5b;
+  --accent-ink: #ffffff;
+  --warn: #a8690a;
+  --bad: #c9373d;
+  color-scheme: light;
+}
+:root[data-theme="light"] .notice { background: #fff4d6; }
+:root[data-theme="light"] .back-now, :root[data-theme="light"] .past-banner { background: #e9effb; border-color: #a9bde6; }
+:root[data-theme="light"] .tabs button.active { background: rgba(31, 157, 91, .14); border-color: #1f9d5b; color: #0f5c33; }
+:root[data-theme="light"] .pick.on.calc { background: #fff1cc; border-color: var(--warn); color: var(--text); }
+:root[data-theme="light"] .card.done, :root[data-theme="light"] .parlay.done { background: #eceff2; }
+:root[data-theme="light"] .submit-bar { box-shadow: 0 -6px 20px rgba(0, 0, 0, .08); }
+:root[data-theme="light"] .legs-btn { background: rgba(0, 0, 0, .04) !important; }
+:root[data-theme="light"] table.league tr.team-row:hover td, :root[data-theme="light"] .heat-wx { background: rgba(0, 0, 0, .03); }
+:root[data-theme="light"] .pop-snaps { border-top-color: rgba(0, 0, 0, .12); }
+:root[data-theme="light"] .heat-term[data-tip]:hover::after, :root[data-theme="light"] .heat-term[data-tip]:focus::after, :root[data-theme="light"] .tip-box { background: #fff; color: var(--text); box-shadow: 0 4px 14px rgba(0, 0, 0, .15); }
+:root[data-theme="light"] .form-face { background: var(--card); box-shadow: 0 8px 24px rgba(0, 0, 0, .12); }
+/* Pale text meant for dark backgrounds, darkened. */
+:root[data-theme="light"] .heat-select select, :root[data-theme="light"] .heat-select::after,
+:root[data-theme="light"] .alert-1, :root[data-theme="light"] .form-1, :root[data-theme="light"] .form-2, :root[data-theme="light"] .heat-1,
+:root[data-theme="light"] .form-face:has(.form-1), :root[data-theme="light"] .form-face:has(.form-2) { color: #0f5c33; }
+:root[data-theme="light"] .form-3, :root[data-theme="light"] .form-face:has(.form-3) { color: #3f6212; }
+:root[data-theme="light"] .form-4, :root[data-theme="light"] .form-face:has(.form-4) { color: #5f5f00; }
+:root[data-theme="light"] .alert-2, :root[data-theme="light"] .form-5, :root[data-theme="light"] .heat-2, :root[data-theme="light"] .form-face:has(.form-5) { color: #7a5600; }
+:root[data-theme="light"] .form-6, :root[data-theme="light"] .form-face:has(.form-6) { color: #8a4b00; }
+:root[data-theme="light"] .form-7, :root[data-theme="light"] .form-face:has(.form-7) { color: #9a3412; }
+:root[data-theme="light"] .alert-3, :root[data-theme="light"] .alert-4, :root[data-theme="light"] .form-8, :root[data-theme="light"] .form-9, :root[data-theme="light"] .heat-3,
+:root[data-theme="light"] .form-face:has(.form-8), :root[data-theme="light"] .form-face:has(.form-9) { color: #9f1d22; }
+:root[data-theme="light"] .wx-kick .wx-time { color: #157f3b; }
+:root[data-theme="light"] .wx-max { color: #c62828; }
+:root[data-theme="light"] .wx-wet, :root[data-theme="light"] .group-word, :root[data-theme="light"] .how-fillin, :root[data-theme="light"] .lb-coverage { color: #1d5fa8; }
+:root[data-theme="light"] .how-new, :root[data-theme="light"] .lb-offball { color: #4b5563; }
+:root[data-theme="light"] .how-back { color: #157f3b; }
+:root[data-theme="light"] .snap-hi { color: #0e7490; }
+:root[data-theme="light"] .snap-lo { color: #6b7280; }
+
+/* The Light mode switch in My account */
+.theme-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0 12px; margin-bottom: 8px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.switch { position: relative; flex: none; width: 46px; height: 28px; }
+.switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.switch .slider { position: absolute; inset: 0; border-radius: 999px; background: var(--line); transition: background .2s; pointer-events: none; }
+.switch .slider::before { content: ''; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: transform .2s; }
+.switch input:checked + .slider { background: var(--accent); }
+.switch input:checked + .slider::before { transform: translateX(18px); }
+.switch input:focus-visible + .slider { outline: 2px solid var(--accent); outline-offset: 2px; }
