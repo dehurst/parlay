@@ -3378,15 +3378,20 @@ const needsAltLink = (l) => {
 // link: one tap looks it up (about 1 API credit a game), then the button
 // opens with the exact numbers. If FanDuel doesn't offer that number, the
 // button warns before opening at the main line.
+// Lines checked this recently still count as FanDuel's current ones.
+const LINES_CHECK_FOR = 15 * 60e3;
 function fdButton(p, book) {
   const lookup = p.legs.filter(needsAltLink);
-  if (lookup.length) {
-    return `<button type="button" class="button fd-open" data-fd-alt="${esc(p.id)}">Find ${esc(lookup.length === 1 ? lookup[0].label : `${lookup.length} legs`)} in ${esc(book)}</button>`;
+  // Not checked lately: FanDuel's lines may have moved since the app last
+  // pulled them, so check them (and look up any exact alternates) first.
+  if (lookup.length || !(Date.now() - (p.linesCheckedAt ?? 0) < LINES_CHECK_FOR)) {
+    return `<button type="button" class="button fd-open" data-fd-alt="${esc(p.id)}">Check lines, then open in ${esc(book)}</button>`;
   }
   const mkt = (l) => l.key.split('|')[1];
   const moved = p.legs.filter((l) => l.current && ['spread', 'total'].includes(mkt(l)) && l.current.point !== l.point && l.altLink?.point !== l.point);
   const note = moved.map((l) => `${l.label} is ${mkt(l) === 'spread' ? fmtPoint(l.current.point) : `${l.label.split(' ')[0]} ${l.current.point}`} at ${book} now`).join('\n');
-  return `<a class="button fd-open" href="${esc(bookSlipLink(p.legs))}" target="_blank" rel="noopener"${moved.length ? ` data-fd-moved="${esc(note)}"` : ''}>Open in ${esc(book)}${moved.length ? ` <span class="fd-moved">${moved.length} line${moved.length === 1 ? '' : 's'} moved</span>` : ''}</a>`;
+  return `<a class="button fd-open${moved.length ? ' fd-warn' : ''}" href="${esc(bookSlipLink(p.legs))}" target="_blank" rel="noopener"${moved.length ? ` data-fd-moved="${esc(note)}"` : ''}>Open in ${esc(book)}${moved.length ? ` <span class="fd-moved">${moved.length} leg${moved.length === 1 ? '' : 's'} won’t match</span>` : ''}</a>
+    ${moved.length ? `<div class="small warn-text fd-note">${esc(note.split('\n').join(' · '))}. FanDuel doesn’t offer ${moved.length === 1 ? 'that number' : 'those numbers'} as an alternate.</div>` : ''}`;
 }
 document.addEventListener('click', async (e) => {
   const find = e.target.closest('[data-fd-alt]');
@@ -3396,8 +3401,8 @@ document.addEventListener('click', async (e) => {
     try {
       const r = await api('/api/alt-links', { method: 'POST', body: { name: me, id: find.dataset.fdAlt } });
       notice(r.missing.length
-        ? `FanDuel doesn’t offer ${r.missing.join(', ')} right now, so the button opens its current line for ${r.missing.length === 1 ? 'that leg' : 'those'}.`
-        : 'Found it. Tap Open in FanDuel.');
+        ? `Lines checked. FanDuel doesn’t offer ${r.missing.join(', ')} right now, so ${r.missing.length === 1 ? 'that leg opens' : 'those open'} at its current line (the button shows which). Use "edit line" to record what you take.`
+        : 'Lines checked: every leg matches FanDuel. Tap Open in FanDuel.');
     } catch (err) {
       notice(err.message);
     }

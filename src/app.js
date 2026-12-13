@@ -461,6 +461,23 @@ async function fetchSchedule(win, problems) {
   return null;
 }
 
+// Pull the book's lines for this week now (3 credits) and save them. Games
+// that already kicked off keep their last line.
+async function pullLines(win, schedule) {
+  const fresh = await fetchBookLines(ODDS_API_KEY, BOOKMAKER, win);
+  // College: the feed has every FBS game; keep just this slate's.
+  if (sport().conferences) {
+    const slate = new Set(schedule.games.flatMap((g) => [teamKey(g.home), teamKey(g.away)]));
+    fresh.byMatchup = Object.fromEntries(Object.entries(fresh.byMatchup).filter(([k]) => k.split('@').some((t) => slate.has(t))));
+  }
+  const old = store.data.lines[win.key];
+  const lines = { ...fresh, byMatchup: { ...old?.byMatchup, ...fresh.byMatchup }, fetchedAt: Date.now(), ...(sport().mac ? { withMac: true } : {}) };
+  store.data.lines[win.key] = lines;
+  spend(store.data, LINES_COST);
+  noteRemaining(fresh.remaining);
+  return lines;
+}
+
 // This week's games plus the book's current lines. Falls back to the last
 // good schedule, then to a demo slate.
 async function loadWeek({ refreshLines = false, key = null } = {}) {
@@ -516,17 +533,7 @@ async function loadWeek({ refreshLines = false, key = null } = {}) {
     limitHit = wanted && !canSpend(store.data, LINES_COST, creditLimit());
     if (wanted && !limitHit) {
       try {
-        const fresh = await fetchBookLines(ODDS_API_KEY, BOOKMAKER, win);
-        // College: the feed has every FBS game; keep just this slate's.
-        if (sport().conferences) {
-          const slate = new Set(schedule.games.flatMap((g) => [teamKey(g.home), teamKey(g.away)]));
-          fresh.byMatchup = Object.fromEntries(Object.entries(fresh.byMatchup).filter(([k]) => k.split('@').some((t) => slate.has(t))));
-        }
-        // Merge so games that already kicked off keep their last line.
-        lines = { ...fresh, byMatchup: { ...lines?.byMatchup, ...fresh.byMatchup }, fetchedAt: Date.now(), ...(sport().mac ? { withMac: true } : {}) };
-        store.data.lines[win.key] = lines;
-        spend(store.data, LINES_COST);
-        noteRemaining(fresh.remaining);
+        lines = await pullLines(win, schedule);
         if (manual) {
           const today = easternDate(now);
           store.data.manualRefreshes = { [today]: (store.data.manualRefreshes?.[today] ?? 0) + 1 };
@@ -1266,15 +1273,27 @@ app.post('/api/stakes-all', async (req, res, next) => {
 // line"): look up FanDuel's alternate spreads/totals for that game and keep
 // the link for that exact number on the leg. 1 credit per game and market,
 // once; later taps reuse it.
+const LINES_FRESH = 5 * 60e3; // lines this new count as current for Open in FanDuel
 app.post('/api/alt-links', async (req, res, next) => {
   try {
     const name = checkPlayer(req, res);
     if (!name) return;
     if (!canEditStakes(name)) return res.status(403).json({ error: 'Only the person who places the bets can look these up.' });
     if (!ODDS_API_KEY) return res.status(503).json({ error: 'No odds API key set.' });
-    const { win, gamesById } = await loadWeek();
+    const week = await loadWeek();
+    const { win, schedule } = week;
+    let { gamesById } = week;
     const saved = store.data.stakes[win.key]?.[String(req.body.id ?? '')];
     if (!saved) return res.status(404).json({ error: 'That bet isn’t on the slip anymore. Refresh and try again.' });
+    // FanDuel's main lines move between the scheduled refreshes, and its link
+    // adds whatever the main line is now, so check them first (3 credits;
+    // skipped if someone checked in the last few minutes).
+    if (Date.now() - (store.data.lines[win.key]?.fetchedAt ?? 0) > LINES_FRESH) {
+      if (!canSpend(store.data, LINES_COST, creditLimit())) return res.status(429).json({ error: 'Today’s API credit limit is used up, so the lines can’t be checked. Try again tomorrow.' });
+      await pullLines(win, schedule);
+      gamesById = withLines(win, schedule, store.data.lines[win.key]).gamesById;
+    }
+    saved.linesCheckedAt = Date.now();
     const wants = saved.legs.filter((l) => {
       const [gameId, market, side] = l.key.split('|');
       const now = lineFor(gamesById.get(gameId), market, side);
@@ -1283,7 +1302,10 @@ app.post('/api/alt-links', async (req, res, next) => {
       if (market !== 'spread' && market !== 'total') return false;
       return now && now.point !== l.point && l.altLink?.point !== l.point && l.altChecked !== l.point;
     });
-    if (!wants.length) return res.json({ found: [], missing: [] });
+    if (!wants.length) {
+      await save();
+      return res.json({ found: [], missing: [] });
+    }
     // One call per game, asking for just the markets its legs need.
     const byGame = new Map();
     for (const l of wants) {
